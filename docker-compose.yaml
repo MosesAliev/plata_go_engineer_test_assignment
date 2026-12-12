@@ -1,15 +1,32 @@
 services:
   postgres:
     image: postgres:16
-    container_name: my-postgres
     environment:
-      POSTGRES_PASSWORD: secretpass
-      POSTGRES_USER: appuser
-      POSTGRES_DB: appdb
+      # Match the DSN currently used by internal/postgres/config.go.
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: "1234"
+      POSTGRES_DB: db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - quotes_pgdata:/var/lib/postgresql/data
+      - ./internal/migration/quote_update.sql:/docker-entrypoint-initdb.d/001-quotations.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "user", "-d", "db"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      EXCHANGERATES_API_KEY: "${EXCHANGERATES_API_KEY:?Set EXCHANGERATES_API_KEY in the environment or .env}"
+    ports:
+      - "8080:8080"
 
 volumes:
-  pgdata:
+  quotes_pgdata:

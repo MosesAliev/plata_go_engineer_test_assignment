@@ -3,11 +3,19 @@ package restapi
 import "encoding/json"
 
 type UpdateRequest struct {
-	Code string `json:"code"`
+	Code string `json:"code" binding:"required"`
+}
+
+type GetUpdateByIDRequest struct {
+	ID string `json:"id" form:"id" binding:"required"`
 }
 
 type GetLastQuotationRequest struct {
-	ID string `json:"id"`
+	Code string `json:"code" form:"code" binding:"required"`
+}
+
+type ErrorResponse struct {
+	Error string `json:"error"`
 }
 
 type UpdateResponse struct {
