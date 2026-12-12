@@ -20,6 +20,7 @@ func testRatesClient(t *testing.T, handler http.HandlerFunc) *ExchangeRatesClien
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	srv := httptest.NewTLSServer(handler)
 	t.Cleanup(srv.Close)
 	client.baseURL = srv.URL
@@ -41,22 +42,25 @@ func TestLatest(t *testing.T) {
 				if r.Method != http.MethodGet || r.URL.Path != "/v1/latest" {
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 				}
+
 				q := r.URL.Query()
 				if q.Get("access_key") != testAPIKey {
 					t.Error("request did not include the configured API key")
 				}
+
 				symbols := strings.Split(q.Get("symbols"), ",")
 				slices.Sort(symbols)
 				if strings.Join(symbols, ",") != tc.symbols || q.Has("base") {
 					t.Errorf("expected symbols %s and default base, got %v and %q", tc.symbols, symbols, q.Get("base"))
 				}
+
 				io.WriteString(w, `{"success":true,"base":"EUR","timestamp":1700000000,"rates":{"USD":1.25,"MXN":20}}`)
 			})
-
 			rate, err := client.Latest(t.Context(), tc.pair)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if rate.Price != tc.price || rate.UpdatedAt.Unix() != 1700000000 {
 				t.Errorf("unexpected quote for %s: %+v", tc.pair, rate)
 			}

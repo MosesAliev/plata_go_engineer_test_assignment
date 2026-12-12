@@ -36,6 +36,7 @@ func NewExchangeRatesClient(apiKey string) (*ExchangeRatesClient, error) {
 	if apiKey == "" {
 		return nil, errors.New("exchangeratesapi: API key is required")
 	}
+
 	return &ExchangeRatesClient{
 		apiKey:  apiKey,
 		baseURL: "https://api.exchangeratesapi.io",
@@ -53,6 +54,7 @@ func (c *ExchangeRatesClient) Latest(ctx context.Context, pair string) (Exchange
 	if codes == nil {
 		return ExchangeRate{}, errors.New("exchangeratesapi: expected a currency pair such as EUR/MXN")
 	}
+
 	from, to := codes[1], codes[2]
 
 	// EUR is the default base, so its rate does not need to be requested.
@@ -62,15 +64,18 @@ func (c *ExchangeRatesClient) Latest(ctx context.Context, pair string) (Exchange
 	} else if to != "EUR" && to != from {
 		symbols += "," + to
 	}
+
 	data, err := c.fetchLatest(ctx, symbols)
 	if err != nil {
 		return ExchangeRate{}, err
 	}
+
 	data.Rates[data.Base] = 1
 	fromRate, toRate := data.Rates[from], data.Rates[to]
 	if fromRate <= 0 || toRate <= 0 {
 		return ExchangeRate{}, fmt.Errorf("exchangeratesapi: missing or invalid rate for %s/%s", from, to)
 	}
+
 	return ExchangeRate{Price: toRate / fromRate, UpdatedAt: time.Unix(data.Timestamp, 0).UTC()}, nil
 }
 
@@ -89,29 +94,34 @@ func (c *ExchangeRatesClient) fetchLatest(ctx context.Context, symbols string) (
 	if err != nil {
 		return nil, fmt.Errorf("exchangeratesapi: build request: %w", err)
 	}
+
 	query := req.URL.Query()
 	query.Set("access_key", c.apiKey)
 	query.Set("symbols", symbols)
 	req.URL.RawQuery = query.Encode()
-
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return nil, safeExchangeRatesError("request failed", err)
 	}
+
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("exchangeratesapi: HTTP %d", resp.StatusCode)
 	}
+
 	var data latestResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&data); err != nil {
 		return nil, safeExchangeRatesError("cannot decode latest rates", err)
 	}
+
 	if !data.Success {
 		return nil, fmt.Errorf("exchangeratesapi: API error %d", data.Error.Code)
 	}
+
 	if data.Base == "" || data.Timestamp <= 0 || data.Rates == nil {
 		return nil, errors.New("exchangeratesapi: incomplete latest rates response")
 	}
+
 	return &data, nil
 }
 

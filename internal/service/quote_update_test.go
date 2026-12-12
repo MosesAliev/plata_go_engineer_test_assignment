@@ -38,12 +38,14 @@ func TestQuoteUpdatePassesLatestRateToRepository(t *testing.T) {
 		if code != pair {
 			t.Fatalf("requested pair %q, want %q", code, pair)
 		}
+
 		return rate, nil
 	})
 	repo := updateRepoFunc(func(got *domain.QuoteUpdate) (string, error) {
 		if got != q || got.Price() != rate.Price || !got.UpdatedAt().Equal(rate.UpdatedAt) {
 			t.Fatal("repository did not receive the original quote with the provider's price and timestamp")
 		}
+
 		return "quote-id", nil
 	})
 	id, err := NewQuoteUpdateService(repo, rates).Update(t.Context(), q)

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 func TestQuotationRoutes(t *testing.T) {
@@ -15,25 +17,35 @@ func TestQuotationRoutes(t *testing.T) {
 		if code != "EUR/MXN" {
 			t.Fatalf("unexpected pair %q", code)
 		}
+
 		return "42", nil
 	}
+
 	h.latest = func(_ context.Context, code string) (float64, time.Time, error) {
 		if code != "EUR/MXN" {
 			return 0, time.Time{}, sql.ErrNoRows
 		}
+
 		return 17.25, time.Unix(0, 0), nil
 	}
+
 	lookup := h.byID
 	h.byID = func(ctx context.Context, id string) (float64, time.Time, error) {
 		if id == "42" {
 			return 17.25, time.Unix(0, 0), nil
 		}
+
 		if id != "invalid" {
 			t.Fatalf("unexpected id %q", id)
 		}
+
 		return lookup(ctx, id) // validation returns before accessing PostgreSQL
 	}
-	r := h.router()
+
+	r := gin.New()
+	r.POST("/update", h.Update)
+	r.GET("/get_update_by_id", h.GetUpdateByID)
+	r.GET("/get_last_quote", h.GetLastQuote)
 	const quote = `{"price":17.25,"date":"1970-01-01T00:00:00Z"}`
 	for _, tc := range []struct {
 		method, path, body string

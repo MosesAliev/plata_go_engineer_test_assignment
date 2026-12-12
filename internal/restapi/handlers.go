@@ -34,16 +34,19 @@ func (h *Handlers) Update(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "expected a JSON object with code"})
 		return
 	}
+
 	code := strings.ToUpper(strings.TrimSpace(req.Code))
 	if !pairPattern.MatchString(code) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "expected a currency pair such as EUR/MXN"})
 		return
 	}
+
 	id, err := h.update(c.Request.Context(), code)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "could not update quotation"})
 		return
 	}
+
 	c.JSON(http.StatusOK, UpdateResponse{ID: id})
 }
 
@@ -51,6 +54,7 @@ func bindLookup(c *gin.Context, req any) error {
 	if c.ContentType() == gin.MIMEJSON && c.Request.Body != nil && c.Request.ContentLength != 0 {
 		return c.ShouldBindJSON(req)
 	}
+
 	return c.ShouldBindQuery(req)
 }
 
@@ -60,6 +64,7 @@ func (h *Handlers) GetUpdateByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "expected an update id"})
 		return
 	}
+
 	price, date, err := h.byID(c.Request.Context(), req.ID)
 	writeQuotation(c, price, date, err)
 }
@@ -70,11 +75,13 @@ func (h *Handlers) GetLastQuote(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "expected a currency pair code"})
 		return
 	}
+
 	code := strings.ToUpper(strings.TrimSpace(req.Code))
 	if !pairPattern.MatchString(code) {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "expected a currency pair such as EUR/MXN"})
 		return
 	}
+
 	price, date, err := h.latest(c.Request.Context(), code)
 	writeQuotation(c, price, date, err)
 }
