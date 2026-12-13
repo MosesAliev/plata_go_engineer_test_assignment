@@ -22,7 +22,15 @@ type UpdateResponse struct {
 	ID string `json:"id"`
 }
 
+type StatusResponse struct {
+	Status string `json:"status"`
+}
+
 type GetQuotationResponse struct {
 	Price json.Number `json:"price"`
 	Date  string      `json:"date"`
+}
+
+type GetLastQuotationResponse struct {
+	Code string `json:"code" form:"code" binding:"required"`
 }

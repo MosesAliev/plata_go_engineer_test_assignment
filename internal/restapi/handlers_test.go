@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
+	"plata_go_engineer_test_assignment/internal/domain"
+	"plata_go_engineer_test_assignment/internal/usecase"
 )
 
 func TestQuotationRoutes(t *testing.T) {
-	h := NewHandlers()
+	h := NewHandlers(usecase.NewQuoteUseCase(nil))
 	h.update = func(_ context.Context, code string) (string, error) {
 		if code != "EUR/MXN" {
 			t.Fatalf("unexpected pair %q", code)
@@ -31,6 +32,14 @@ func TestQuotationRoutes(t *testing.T) {
 
 	lookup := h.byID
 	h.byID = func(ctx context.Context, id string) (float64, time.Time, error) {
+		switch id {
+		case "43":
+			return 0, time.Time{}, domain.ErrQuotePending
+		case "44":
+			return 0, time.Time{}, domain.ErrQuoteFailed
+		case "45":
+			return 0, time.Time{}, sql.ErrNoRows
+		}
 		if id == "42" {
 			return 17.25, time.Unix(0, 0), nil
 		}
@@ -42,19 +51,19 @@ func TestQuotationRoutes(t *testing.T) {
 		return lookup(ctx, id) // validation returns before accessing PostgreSQL
 	}
 
-	r := gin.New()
-	r.POST("/update", h.Update)
-	r.GET("/get_update_by_id", h.GetUpdateByID)
-	r.GET("/get_last_quote", h.GetLastQuote)
+	r := SetupRouter(h)
 	const quote = `{"price":17.25,"date":"1970-01-01T00:00:00Z"}`
 	for _, tc := range []struct {
 		method, path, body string
 		status             int
 		response           string
 	}{
-		{"POST", "/update", `{"code":"eur/mxn"}`, 200, `{"id":"42"}`},
+		{"POST", "/update", `{"code":"eur/mxn"}`, 202, `{"id":"42"}`},
 		{"POST", "/update", `{`, 400, ""},
 		{"GET", "/get_update_by_id?id=42", "", 200, quote},
+		{"GET", "/get_update_by_id?id=43", "", 202, `{"status":"pending"}`},
+		{"GET", "/get_update_by_id?id=44", "", 200, `{"status":"failed"}`},
+		{"GET", "/get_update_by_id?id=45", "", 404, ""},
 		{"GET", "/get_update_by_id?id=invalid", "", 400, ""},
 		{"GET", "/get_last_quote", `{"code":"EUR/MXN"}`, 200, quote},
 		{"GET", "/get_last_quote?code=USD/MXN", "", 404, ""},

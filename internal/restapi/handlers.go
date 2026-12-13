@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"plata_go_engineer_test_assignment/internal/domain"
 	"plata_go_engineer_test_assignment/internal/usecase"
 )
 
@@ -24,8 +25,8 @@ type Handlers struct {
 	latest func(context.Context, string) (float64, time.Time, error)
 }
 
-func NewHandlers() *Handlers {
-	return &Handlers{update: usecase.Update, byID: usecase.GetUpdateById, latest: usecase.GetLastQuote}
+func NewHandlers(uc *usecase.QuoteUseCase) *Handlers {
+	return &Handlers{update: uc.Update, byID: uc.GetUpdateById, latest: uc.GetLastQuote}
 }
 
 func (h *Handlers) Update(c *gin.Context) {
@@ -47,15 +48,7 @@ func (h *Handlers) Update(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, UpdateResponse{ID: id})
-}
-
-func bindLookup(c *gin.Context, req any) error {
-	if c.ContentType() == gin.MIMEJSON && c.Request.Body != nil && c.Request.ContentLength != 0 {
-		return c.ShouldBindJSON(req)
-	}
-
-	return c.ShouldBindQuery(req)
+	c.JSON(http.StatusAccepted, UpdateResponse{ID: id})
 }
 
 func (h *Handlers) GetUpdateByID(c *gin.Context) {
@@ -86,8 +79,20 @@ func (h *Handlers) GetLastQuote(c *gin.Context) {
 	writeQuotation(c, price, date, err)
 }
 
+func bindLookup(c *gin.Context, req any) error {
+	if c.ContentType() == gin.MIMEJSON && c.Request.Body != nil && c.Request.ContentLength != 0 {
+		return c.ShouldBindJSON(req)
+	}
+
+	return c.ShouldBindQuery(req)
+}
+
 func writeQuotation(c *gin.Context, price float64, date time.Time, err error) {
 	switch {
+	case errors.Is(err, domain.ErrQuotePending):
+		c.JSON(http.StatusAccepted, StatusResponse{Status: "pending"})
+	case errors.Is(err, domain.ErrQuoteFailed):
+		c.JSON(http.StatusOK, StatusResponse{Status: "failed"})
 	case errors.Is(err, usecase.ErrInvalidUpdateID):
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "update id must be a positive integer"})
 	case errors.Is(err, sql.ErrNoRows):

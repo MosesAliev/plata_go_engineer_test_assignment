@@ -5,7 +5,3 @@ CREATE TABLE quotations (
     created_at timestamp,
     updated_at timestamp
 );
-
-INSERT INTO quotations (code)
-VALUES ('USD/EUR'), ('USD/MXN'), ('EUR/MXN')
-RETURNING id, code;

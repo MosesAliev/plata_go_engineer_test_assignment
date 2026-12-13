@@ -4,38 +4,24 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"plata_go_engineer_test_assignment/internal/domain"
-	"plata_go_engineer_test_assignment/internal/exchangerates"
-	"plata_go_engineer_test_assignment/internal/postgres"
-	"plata_go_engineer_test_assignment/internal/repository"
-	"plata_go_engineer_test_assignment/internal/service"
 )
 
 var ErrInvalidUpdateID = errors.New("update ID must be a positive integer")
 
-func GetLastQuote(ctx context.Context, code string) (float64, time.Time, error) {
-	repo := repository.NewPostgresQuoteUpdateRepository(postgres.DB)
-	service := service.NewQuoteUpdateService(repo, nil)
-	price, updatedAt, err := service.GetLastQuote(ctx, code)
-	if err != nil {
-		return 0, time.Time{}, err
-	}
-
-	return price, updatedAt, err
+type QuoteUseCase struct {
+	quoteUpdater QuoteUpdater
 }
 
-func Update(ctx context.Context, code string) (string, error) {
-	client, err := exchangerates.NewExchangeRatesClientFromEnv()
-	if err != nil {
-		return "", err
-	}
+func NewQuoteUseCase(s QuoteUpdater) *QuoteUseCase {
+	return &QuoteUseCase{quoteUpdater: s}
+}
 
-	repo := repository.NewPostgresQuoteUpdateRepository(postgres.DB)
-	service := service.NewQuoteUpdateService(repo, client)
-	q := domain.NewQuoteUpdate("", code)
-	id, err := service.Update(ctx, q)
+func (uc *QuoteUseCase) Update(ctx context.Context, code string) (string, error) {
+	id, err := uc.quoteUpdater.Update(ctx, domain.NewQuoteUpdate("", strings.ToUpper(strings.TrimSpace(code))))
 	if err != nil {
 		return "", err
 	}
@@ -43,19 +29,25 @@ func Update(ctx context.Context, code string) (string, error) {
 	return id, nil
 }
 
-func GetUpdateById(ctx context.Context, id string) (float64, time.Time, error) {
+func (uc *QuoteUseCase) GetUpdateById(ctx context.Context, id string) (float64, time.Time, error) {
 	updateID, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || updateID <= 0 {
 		return 0, time.Time{}, ErrInvalidUpdateID
 	}
 
-	repo := repository.NewPostgresQuoteUpdateRepository(postgres.DB)
-	q := domain.NewQuoteUpdate(id, "")
-	service := service.NewQuoteUpdateService(repo, nil)
-	price, updatedAt, err := service.GetUpdateById(ctx, q)
+	price, updatedAt, err := uc.quoteUpdater.GetUpdateById(ctx, domain.NewQuoteUpdate(id, ""))
 	if err != nil {
 		return 0, time.Time{}, err
 	}
 
-	return price, updatedAt, err
+	return price, updatedAt, nil
+}
+
+func (uc *QuoteUseCase) GetLastQuote(ctx context.Context, code string) (float64, time.Time, error) {
+	price, updatedAt, err := uc.quoteUpdater.GetLastQuote(ctx, code)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+
+	return price, updatedAt, nil
 }

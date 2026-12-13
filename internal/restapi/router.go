@@ -2,8 +2,7 @@ package restapi
 
 import "github.com/gin-gonic/gin"
 
-func SetupRouter() *gin.Engine {
-	h := NewHandlers()
+func SetupRouter(h *Handlers) *gin.Engine {
 	r := gin.Default()
 	r.POST("/update", h.Update)
 	r.GET("/get_update_by_id", h.GetUpdateByID)
