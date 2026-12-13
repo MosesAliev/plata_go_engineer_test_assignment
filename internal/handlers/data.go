@@ -1,4 +1,4 @@
-package restapi
+package handlers
 
 import "encoding/json"
 

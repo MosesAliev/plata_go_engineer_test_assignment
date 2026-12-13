@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"plata_go_engineer_test_assignment/internal/adapter/repository"
 	"plata_go_engineer_test_assignment/internal/domain"
 	"plata_go_engineer_test_assignment/internal/exchangerates"
 )
@@ -19,7 +18,7 @@ func (f rateSourceFunc) Latest(ctx context.Context, pair string) (exchangerates.
 }
 
 type testQueue struct {
-	repository.QuoteUpdateRepository
+	Repository
 	pending *domain.QuoteUpdate
 	ready   *domain.QuoteUpdate
 	failed  string
@@ -63,12 +62,12 @@ func TestUpdateIsProcessedByWorker(t *testing.T) {
 		}
 		return want, nil
 	})
-	id, err := NewQuoteUpdateService(repo, rates).Update(ctx, domain.NewQuoteUpdate("", "USD/MXN"))
+	id, err := NewService(repo, rates).Update(ctx, domain.NewQuoteUpdate("", "USD/MXN"))
 	if err != nil || id != "42" || calls != 0 {
 		t.Fatalf("enqueue: id=%q, err=%v, API calls=%d", id, err, calls)
 	}
 	// A restarted service has no buffered signal, but still drains saved work.
-	NewQuoteUpdateService(repo, rates).RunWorker(ctx)
+	NewService(repo, rates).RunWorker(ctx)
 	if calls != 1 || repo.ready == nil || repo.ready.ID() != id || repo.ready.Price() != want.Price || !repo.ready.UpdatedAt().Equal(want.UpdatedAt) {
 		t.Fatal("worker did not save the provider's quote under the accepted ID")
 	}
@@ -81,7 +80,7 @@ func TestWorkerMarksProviderFailure(t *testing.T) {
 	rates := rateSourceFunc(func(context.Context, string) (exchangerates.ExchangeRate, error) {
 		return exchangerates.ExchangeRate{}, errors.New("rate unavailable")
 	})
-	NewQuoteUpdateService(repo, rates).RunWorker(ctx)
+	NewService(repo, rates).RunWorker(ctx)
 	if repo.failed != "41" || repo.ready != nil {
 		t.Fatal("expected the pending request to be marked failed")
 	}

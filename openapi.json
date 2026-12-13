@@ -1,0 +1,132 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API валютных котировок",
+    "version": "1.0.0",
+    "description": "Создайте заявку на обновление и проверьте результат по полученному ID."
+  },
+  "paths": {
+    "/update": {
+      "post": {
+        "operationId": "createUpdate",
+        "summary": "Поставить обновление котировки в очередь",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "$ref": "#/components/schemas/UpdateRequest"
+          }}}
+        },
+        "responses": {
+          "202": {
+            "description": "Заявка сохранена, курс будет получен в фоне.",
+            "content": {"application/json": {"schema": {
+              "$ref": "#/components/schemas/UpdateResponse"
+            }}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "500": {"$ref": "#/components/responses/InternalError"}
+        }
+      }
+    },
+    "/get_update_by_id": {
+      "get": {
+        "operationId": "getUpdateById",
+        "summary": "Получить результат обновления по ID",
+        "description": "Вместо query-параметра сервер также принимает JSON-тело с полем id.",
+        "parameters": [
+          {"in": "query", "name": "id", "required": true, "schema": {"$ref": "#/components/schemas/GetUpdateByIDRequest/properties/id"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Обработка завершена. Возвращается котировка либо статус failed.",
+            "content": {"application/json": {
+              "schema": {"oneOf": [
+                {"$ref": "#/components/schemas/GetQuotationResponse"},
+                {"allOf": [{"$ref": "#/components/schemas/StatusResponse"}, {"properties": {"status": {"type": "string", "enum": ["failed"]}}}]}
+              ]},
+              "examples": {
+                "ready": {"value": {"price": 17.25, "date": "2026-12-13T10:30:00Z"}},
+                "failed": {"value": {"status": "failed"}}
+              }
+            }}
+          },
+          "202": {
+            "description": "Заявка ещё обрабатывается. Повторите запрос позже.",
+            "content": {"application/json": {"schema": {
+              "allOf": [{"$ref": "#/components/schemas/StatusResponse"}, {"properties": {"status": {"type": "string", "enum": ["pending"]}}}]
+            }}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "500": {"$ref": "#/components/responses/InternalError"}
+        }
+      }
+    },
+    "/get_last_quote": {
+      "get": {
+        "operationId": "getLastQuote",
+        "summary": "Получить последнюю готовую котировку валютной пары",
+        "description": "Вместо query-параметра сервер также принимает JSON-тело с полем code.",
+        "parameters": [
+          {"in": "query", "name": "code", "required": true, "schema": {"$ref": "#/components/schemas/GetLastQuotationRequest/properties/code"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Последняя сохранённая котировка по времени обновления.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GetQuotationResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "500": {"$ref": "#/components/responses/InternalError"}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "UpdateRequest": {
+        "type": "object", "required": ["code"],
+        "properties": {"code": {"type": "string", "description": "Два трёхбуквенных кода через косую черту. Регистр не важен.", "example": "USD/MXN"}}
+      },
+      "GetUpdateByIDRequest": {
+        "type": "object", "required": ["id"],
+        "properties": {"id": {"type": "string", "description": "Положительный идентификатор int64 в виде строки.", "example": "42"}}
+      },
+      "GetLastQuotationRequest": {
+        "type": "object", "required": ["code"], "properties": {"code": {"type": "string", "example": "USD/MXN"}}
+      },
+      "UpdateResponse": {
+        "type": "object", "required": ["id"], "properties": {"id": {"type": "string", "example": "42"}}
+      },
+      "StatusResponse": {
+        "type": "object", "required": ["status"], "properties": {"status": {"type": "string", "enum": ["pending", "failed"]}}
+      },
+      "GetLastQuotationResponse": {
+        "type": "object", "required": ["code"], "properties": {"code": {"type": "string", "example": "USD/MXN"}}
+      },
+      "GetQuotationResponse": {
+        "type": "object",
+        "required": ["price", "date"],
+        "properties": {
+          "price": {"type": "number", "format": "double", "description": "Цена единицы первой валюты во второй валюте.", "example": 17.25},
+          "date": {"type": "string", "format": "date-time", "description": "Время котировки от поставщика в UTC.", "example": "2026-12-13T10:30:00Z"}
+        }
+      },
+      "ErrorResponse": {"type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}}
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Некорректное тело запроса, валютная пара или идентификатор.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+      },
+      "NotFound": {
+        "description": "Заявка не найдена или у пары ещё нет готовой котировки.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+      },
+      "InternalError": {
+        "description": "Не удалось сохранить заявку или прочитать данные.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+      }
+    }
+  }
+}

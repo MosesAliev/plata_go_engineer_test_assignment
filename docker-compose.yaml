@@ -10,9 +10,7 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - quotes_pgdata:/var/lib/postgresql/data
-      - ./create_quotations.sql:/docker-entrypoint-initdb.d/001_create_quotations.sql:ro
-      - ./add_status.sql:/docker-entrypoint-initdb.d/002_add_status.sql:ro
-      - ./create_indexes.sql:/docker-entrypoint-initdb.d/003_create_indexes.sql:ro
+      - ./migrations.sql:/docker-entrypoint-initdb.d/migrations.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "user", "-d", "db"]
       interval: 5s

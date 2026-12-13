@@ -1,4 +1,4 @@
-package restapi
+package handlers
 
 import (
 	"context"
@@ -25,7 +25,7 @@ type Handlers struct {
 	latest func(context.Context, string) (float64, time.Time, error)
 }
 
-func NewHandlers(uc *usecase.QuoteUseCase) *Handlers {
+func NewHandlers(uc *usecase.Usecase) *Handlers {
 	return &Handlers{update: uc.Update, byID: uc.GetUpdateById, latest: uc.GetLastQuote}
 }
 
@@ -93,7 +93,7 @@ func writeQuotation(c *gin.Context, price float64, date time.Time, err error) {
 		c.JSON(http.StatusAccepted, StatusResponse{Status: "pending"})
 	case errors.Is(err, domain.ErrQuoteFailed):
 		c.JSON(http.StatusOK, StatusResponse{Status: "failed"})
-	case errors.Is(err, usecase.ErrInvalidUpdateID):
+	case errors.Is(err, domain.ErrInvalidUpdateID):
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "update id must be a positive integer"})
 	case errors.Is(err, sql.ErrNoRows):
 		c.JSON(http.StatusNotFound, ErrorResponse{Error: "quotation not found"})

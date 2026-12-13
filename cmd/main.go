@@ -13,8 +13,9 @@ import (
 	"plata_go_engineer_test_assignment/internal/adapter/repository"
 	"plata_go_engineer_test_assignment/internal/adapter/service"
 	"plata_go_engineer_test_assignment/internal/exchangerates"
+	"plata_go_engineer_test_assignment/internal/handlers"
 	"plata_go_engineer_test_assignment/internal/postgres"
-	"plata_go_engineer_test_assignment/internal/restapi"
+	"plata_go_engineer_test_assignment/internal/router"
 	"plata_go_engineer_test_assignment/internal/usecase"
 )
 
@@ -32,13 +33,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	svc := service.NewQuoteUpdateService(repository.NewPostgresQuoteUpdateRepository(postgres.DB), client)
-	h := restapi.NewHandlers(usecase.NewQuoteUseCase(svc))
+	svc := service.NewService(repository.NewPostgresRepository(postgres.DB), client)
+	h := handlers.NewHandlers(usecase.NewUsecase(svc))
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
-	srv := &http.Server{Addr: ":" + port, Handler: restapi.SetupRouter(h), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: ":" + port, Handler: router.SetupRouter(h), ReadHeaderTimeout: 5 * time.Second}
 	workerDone := make(chan struct{})
 	go func() {
 		defer close(workerDone)

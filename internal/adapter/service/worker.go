@@ -9,7 +9,7 @@ import (
 )
 
 // RunWorker drains pending rows on startup and on each notification. Run one worker per database.
-func (s *QuoteUpdateService) RunWorker(ctx context.Context) {
+func (s *Service) RunWorker(ctx context.Context) {
 	for ctx.Err() == nil {
 		q, err := s.repo.GetPending(ctx)
 		if errors.Is(err, sql.ErrNoRows) {
