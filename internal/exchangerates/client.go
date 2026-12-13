@@ -15,7 +15,7 @@ import (
 
 var currencyPair = regexp.MustCompile(`^([A-Z]{3})/([A-Z]{3})$`)
 
-// ExchangeRate is the price of one unit of the first currency in the second currency.
+// ExchangeRate содержит цену единицы первой валюты, выраженную во второй валюте.
 type ExchangeRate struct {
 	Price     float64
 	UpdatedAt time.Time
@@ -42,13 +42,13 @@ func NewExchangeRatesClient(apiKey string) (*ExchangeRatesClient, error) {
 		baseURL: "https://api.exchangeratesapi.io",
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
-			// A redirect could send the URL containing access_key as a Referer.
+			// При перенаправлении URL с ключом access_key может попасть в заголовок Referer.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}, nil
 }
 
-// Latest returns a quote for a pair such as USD/MXN and the provider's update time.
+// Latest возвращает курс валютной пары (например, USD/MXN) и время обновления по данным поставщика.
 func (c *ExchangeRatesClient) Latest(ctx context.Context, pair string) (ExchangeRate, error) {
 	codes := currencyPair.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(pair)))
 	if codes == nil {
@@ -57,7 +57,7 @@ func (c *ExchangeRatesClient) Latest(ctx context.Context, pair string) (Exchange
 
 	from, to := codes[1], codes[2]
 
-	// EUR is the default base, so its rate does not need to be requested.
+	// EUR — базовая валюта по умолчанию, поэтому её курс запрашивать не нужно.
 	symbols := from
 	if from == "EUR" {
 		symbols = to
@@ -125,7 +125,7 @@ func (c *ExchangeRatesClient) fetchLatest(ctx context.Context, symbols string) (
 	return &data, nil
 }
 
-// Preserve cancellation without exposing the request URL or upstream response text.
+// Сохраняем ошибку отмены запроса, не раскрывая его URL и текст ответа поставщика.
 func safeExchangeRatesError(message string, err error) error {
 	switch {
 	case errors.Is(err, context.Canceled):

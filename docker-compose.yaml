@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:16
     environment:
-      # Match the DSN currently used by internal/postgres/config.go.
+      # Эти параметры должны совпадать со строкой подключения в internal/postgres/config.go.
       POSTGRES_USER: user
       POSTGRES_PASSWORD: "1234"
       POSTGRES_DB: db

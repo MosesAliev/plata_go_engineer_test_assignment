@@ -21,7 +21,8 @@ func NewService(repo Repository, rates ExchangeRateSource) *Service {
 	return &Service{repo: repo, rates: rates, wakeup: make(chan struct{}, 1)}
 }
 
-// RunWorker drains pending rows on startup and on each notification. Run one worker per database.
+// RunWorker обрабатывает все ожидающие заявки при запуске и после каждого сигнала.
+// Для каждой базы данных запускайте только один фоновый обработчик.
 func (s *Service) RunWorker(ctx context.Context) {
 	for ctx.Err() == nil {
 		q, err := s.repo.GetPending(ctx)
@@ -33,10 +34,11 @@ func (s *Service) RunWorker(ctx context.Context) {
 				return
 			}
 		}
+
 		if err == nil {
 			rate, fetchErr := s.rates.Latest(ctx, q.Code())
 			if ctx.Err() != nil {
-				return // leave the row pending for restart
+				return // Заявка останется в статусе pending до перезапуска.
 			}
 			if fetchErr != nil {
 				log.Printf("quote %s: %v", q.ID(), fetchErr)
@@ -46,6 +48,7 @@ func (s *Service) RunWorker(ctx context.Context) {
 				err = s.repo.Update(ctx, q)
 			}
 		}
+
 		if err != nil && ctx.Err() == nil {
 			log.Printf("quote worker: %v", err)
 			select {

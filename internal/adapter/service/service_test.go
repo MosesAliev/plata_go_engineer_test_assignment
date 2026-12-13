@@ -34,6 +34,7 @@ func (r *testQueue) GetPending(context.Context) (*domain.QuoteUpdate, error) {
 	if r.pending == nil {
 		return nil, sql.ErrNoRows
 	}
+
 	return r.pending, nil
 }
 
@@ -66,7 +67,8 @@ func TestUpdateIsProcessedByWorker(t *testing.T) {
 	if err != nil || id != "42" || calls != 0 {
 		t.Fatalf("enqueue: id=%q, err=%v, API calls=%d", id, err, calls)
 	}
-	// A restarted service has no buffered signal, but still drains saved work.
+
+	// После перезапуска в канале нет сигнала, но сервис всё равно обрабатывает сохранённые заявки.
 	NewService(repo, rates).RunWorker(ctx)
 	if calls != 1 || repo.ready == nil || repo.ready.ID() != id || repo.ready.Price() != want.Price || !repo.ready.UpdatedAt().Equal(want.UpdatedAt) {
 		t.Fatal("worker did not save the provider's quote under the accepted ID")

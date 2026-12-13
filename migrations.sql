@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS quotations (
 );
 
 ALTER TABLE quotations ADD COLUMN status text;
--- Legacy placeholders must not be picked up by the worker.
+-- Фоновый обработчик не должен брать в работу старые строки-заглушки.
 UPDATE quotations
 SET status = CASE WHEN price IS NOT NULL AND updated_at IS NOT NULL
                   THEN 'ready' ELSE 'failed' END,
