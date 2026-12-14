@@ -25,6 +25,83 @@ type testQueue struct {
 	stop    context.CancelFunc
 }
 
+type lookupRepo struct {
+	Repository
+	byID   func(context.Context, *domain.QuoteUpdate) (float64, time.Time, error)
+	latest func(context.Context, string) (float64, time.Time, error)
+}
+
+func (r lookupRepo) GetUpdateById(ctx context.Context, q *domain.QuoteUpdate) (float64, time.Time, error) {
+	return r.byID(ctx, q)
+}
+
+func (r lookupRepo) GetLastQuote(ctx context.Context, code string) (float64, time.Time, error) {
+	return r.latest(ctx, code)
+}
+
+func TestGetUpdateById(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"ready", nil},
+		{"pending", domain.ErrQuotePending},
+		{"failed", domain.ErrQuoteFailed},
+		{"not found", sql.ErrNoRows},
+		{"repository error", errors.New("database unavailable")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			q := domain.NewQuoteUpdate("42", "")
+			updatedAt := time.Unix(1700000000, 0).UTC()
+			repo := lookupRepo{byID: func(gotCtx context.Context, got *domain.QuoteUpdate) (float64, time.Time, error) {
+				if gotCtx != ctx || got.ID() != q.ID() {
+					t.Fatal("repository received the wrong context or update ID")
+				}
+				return 17.25, updatedAt, tc.err
+			}}
+			price, date, err := NewService(repo, nil).GetUpdateById(ctx, q)
+			checkLookupResult(t, price, date, err, 17.25, updatedAt, tc.err)
+		})
+	}
+}
+
+func TestGetLastQuote(t *testing.T) {
+	for _, tc := range []struct {
+		name, input, wantCode string
+		err                   error
+	}{
+		{"ready", "USD/MXN", "USD/MXN", nil},
+		{"lowercase", "eur/mxn", "EUR/MXN", nil},
+		{"surrounding spaces", "  USD/EUR  ", "USD/EUR", nil},
+		{"not found", "USD/MXN", "USD/MXN", sql.ErrNoRows},
+		{"repository error", "EUR/MXN", "EUR/MXN", errors.New("database unavailable")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			updatedAt := time.Unix(1700000000, 0).UTC()
+			repo := lookupRepo{latest: func(gotCtx context.Context, code string) (float64, time.Time, error) {
+				if gotCtx != ctx || code != tc.wantCode {
+					t.Fatalf("unexpected lookup for %q, want request context and %q", code, tc.wantCode)
+				}
+				return 19.75, updatedAt, tc.err
+			}}
+			price, date, err := NewService(repo, nil).GetLastQuote(ctx, tc.input)
+			checkLookupResult(t, price, date, err, 19.75, updatedAt, tc.err)
+		})
+	}
+}
+
+func checkLookupResult(t *testing.T, price float64, date time.Time, err error, wantPrice float64, wantDate time.Time, wantErr error) {
+	t.Helper()
+	if wantErr != nil {
+		wantPrice, wantDate = 0, time.Time{}
+	}
+	if !errors.Is(err, wantErr) || price != wantPrice || !date.Equal(wantDate) {
+		t.Fatalf("got (%v, %v, %v), want (%v, %v, %v)", price, date, err, wantPrice, wantDate, wantErr)
+	}
+}
+
 func (r *testQueue) Create(_ context.Context, q *domain.QuoteUpdate) (string, error) {
 	r.pending = domain.NewQuoteUpdate("42", q.Code())
 	return r.pending.ID(), nil

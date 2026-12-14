@@ -2,17 +2,16 @@ services:
   postgres:
     image: postgres:16
     environment:
-      # Эти параметры должны совпадать со строкой подключения в internal/postgres/config.go.
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: "1234"
-      POSTGRES_DB: db
+      POSTGRES_USER: "${DB_USER:?Set DB_USER}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+      POSTGRES_DB: "${DB_NAME:?Set DB_NAME}"
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:?Set DB_PORT}:5432"
     volumes:
       - quotes_pgdata:/var/lib/postgresql/data
       - ./migrations.sql:/docker-entrypoint-initdb.d/migrations.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "user", "-d", "db"]
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 3s
       retries: 12
@@ -23,10 +22,17 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      PGHOST: postgres
+      APP_HOST: "${APP_HOST:?Set APP_HOST}"
+      APP_PORT: "${APP_PORT:?Set APP_PORT}"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: "${DB_USER:?Set DB_USER}"
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD}"
+      DB_NAME: "${DB_NAME:?Set DB_NAME}"
+      DB_SSLMODE: "${DB_SSLMODE:?Set DB_SSLMODE}"
       EXCHANGERATES_API_KEY: "${EXCHANGERATES_API_KEY:?Set EXCHANGERATES_API_KEY in the environment or .env}"
     ports:
-      - "8080:8080"
+      - "${APP_PORT}:${APP_PORT}"
 
 volumes:
   quotes_pgdata:

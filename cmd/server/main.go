@@ -12,6 +12,7 @@ import (
 
 	"plata_go_engineer_test_assignment/internal/adapter/repository"
 	"plata_go_engineer_test_assignment/internal/adapter/service"
+	"plata_go_engineer_test_assignment/internal/config"
 	"plata_go_engineer_test_assignment/internal/exchangerates"
 	"plata_go_engineer_test_assignment/internal/handlers"
 	"plata_go_engineer_test_assignment/internal/postgres"
@@ -28,18 +29,22 @@ func main() {
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	defer postgres.DB.Close()
+	cfg, err := config.Load(ctx)
+	if err != nil {
+		return err
+	}
 	client, err := exchangerates.NewExchangeRatesClientFromEnv()
 	if err != nil {
 		return err
 	}
-	svc := service.NewService(repository.NewPostgresRepository(postgres.DB), client)
-	h := handlers.NewHandlers(usecase.NewUsecase(svc))
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	db, err := postgres.Connect(ctx, cfg.Postgres)
+	if err != nil {
+		return err
 	}
-	srv := &http.Server{Addr: ":" + port, Handler: router.SetupRouter(h), ReadHeaderTimeout: 5 * time.Second}
+	defer db.Close()
+	svc := service.NewService(repository.NewPostgresRepository(db), client)
+	h := handlers.NewHandlers(usecase.NewUsecase(svc))
+	srv := &http.Server{Addr: cfg.App.Addr(), Handler: router.SetupRouter(h), ReadHeaderTimeout: 5 * time.Second}
 	workerDone := make(chan struct{})
 	go func() {
 		defer close(workerDone)
