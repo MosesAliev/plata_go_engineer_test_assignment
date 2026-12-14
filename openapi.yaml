@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: API валютных котировок
   version: 1.0.0
@@ -29,13 +29,13 @@ paths:
     get:
       operationId: getUpdateById
       summary: Получить результат обновления по ID
-      description: Вместо query-параметра сервер также принимает JSON-тело с полем id.
-      parameters:
-        - in: query
-          name: id
-          required: true
-          schema:
-            $ref: '#/components/schemas/GetUpdateByIDRequest/properties/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetUpdateByIDRequest'
+            example: {id: '42'}
       responses:
         '200':
           description: Обработка завершена. Возвращается котировка либо статус failed.
@@ -70,13 +70,13 @@ paths:
     get:
       operationId: getLastQuote
       summary: Получить последнюю готовую котировку валютной пары
-      description: Вместо query-параметра сервер также принимает JSON-тело с полем code.
-      parameters:
-        - in: query
-          name: code
-          required: true
-          schema:
-            $ref: '#/components/schemas/GetLastQuotationRequest/properties/code'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetLastQuotationRequest'
+            example: {code: USD/MXN}
       responses:
         '200':
           description: Последняя сохранённая котировка по времени обновления.

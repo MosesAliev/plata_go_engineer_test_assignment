@@ -43,18 +43,22 @@ curl -i http://localhost:8080/update \
   -d '{"code":"USD/MXN"}'
 ```
 
-Ответ `202 Accepted` с телом `{"id":"42"}` означает, что заявка сохранена. Подставьте полученный ID в следующий запрос:
+Ответ `202 Accepted` с телом `{"id":"42"}` означает, что заявка сохранена. Чтобы узнать её состояние, передайте полученный ID строкой в JSON-теле GET-запроса:
 
 ```sh
-curl -i 'http://localhost:8080/get_update_by_id?id=42'
+curl -i -X GET http://localhost:8080/get_update_by_id \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"42"}'
 ```
 
 Пока заявка в работе, ответ — `202 {"status":"pending"}`. Готовая котировка возвращается с кодом `200` и полями `price` и `date`. Для `USD/MXN` цена — количество мексиканских песо за один доллар США, а `date` — время котировки у поставщика в UTC. При ошибке поставщика ответ — `200 {"status":"failed"}`, при неизвестном ID — `404`.
 
-Чтобы получить последнюю готовую котировку без создания новой заявки:
+Чтобы получить последнюю готовую котировку без создания новой заявки, передайте код валютной пары в JSON-теле GET-запроса:
 
 ```sh
-curl -i 'http://localhost:8080/get_last_quote?code=USD/MXN'
+curl -i -X GET http://localhost:8080/get_last_quote \
+  -H 'Content-Type: application/json' \
+  -d '{"code":"USD/MXN"}'
 ```
 
 Полная спецификация OpenAPI: [YAML](openapi.yaml) · [JSON](openapi.json).
