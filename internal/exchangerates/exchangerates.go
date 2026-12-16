@@ -8,12 +8,11 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 	"strings"
 	"time"
-)
 
-var currencyPair = regexp.MustCompile(`^([A-Z]{3})/([A-Z]{3})$`)
+	"plata_go_engineer_test_assignment/internal/domain"
+)
 
 // ExchangeRate содержит цену единицы первой валюты, выраженную во второй валюте.
 type ExchangeRate struct {
@@ -50,26 +49,20 @@ func NewExchangeRatesClient(apiKey string) (*ExchangeRatesClient, error) {
 
 // Latest возвращает курс валютной пары (например, USD/MXN) и время обновления по данным поставщика.
 func (c *ExchangeRatesClient) Latest(ctx context.Context, pair string) (ExchangeRate, error) {
-	codes := currencyPair.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(pair)))
-	if codes == nil {
-		return ExchangeRate{}, errors.New("exchangeratesapi: expected a currency pair such as EUR/MXN")
+	pair, ok := domain.ParseCurrencyPair(pair)
+	if !ok {
+		return ExchangeRate{}, errors.New("exchangeratesapi: unsupported currency pair")
 	}
 
-	from, to := codes[1], codes[2]
-
-	// EUR — базовая валюта по умолчанию, поэтому её курс запрашивать не нужно.
-	symbols := from
-	if from == "EUR" {
-		symbols = to
-	} else if to != "EUR" && to != from {
-		symbols += "," + to
-	}
-
-	data, err := c.fetchLatest(ctx, symbols)
+	data, err := c.fetchLatest(ctx)
 	if err != nil {
 		return ExchangeRate{}, err
 	}
+	if data.Base != "EUR" {
+		return ExchangeRate{}, fmt.Errorf("exchangeratesapi: unexpected base currency %s", data.Base)
+	}
 
+	from, to, _ := strings.Cut(pair, "/")
 	data.Rates[data.Base] = 1
 	fromRate, toRate := data.Rates[from], data.Rates[to]
 	if fromRate <= 0 || toRate <= 0 {
@@ -89,7 +82,7 @@ type latestResponse struct {
 	} `json:"error"`
 }
 
-func (c *ExchangeRatesClient) fetchLatest(ctx context.Context, symbols string) (*latestResponse, error) {
+func (c *ExchangeRatesClient) fetchLatest(ctx context.Context) (*latestResponse, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/v1/latest", nil)
 	if err != nil {
 		return nil, fmt.Errorf("exchangeratesapi: build request: %w", err)
@@ -97,7 +90,7 @@ func (c *ExchangeRatesClient) fetchLatest(ctx context.Context, symbols string) (
 
 	query := req.URL.Query()
 	query.Set("access_key", c.apiKey)
-	query.Set("symbols", symbols)
+	query.Set("symbols", "USD,MXN")
 	req.URL.RawQuery = query.Encode()
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

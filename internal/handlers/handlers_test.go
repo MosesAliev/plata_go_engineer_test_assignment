@@ -54,7 +54,9 @@ func TestUpdate(t *testing.T) {
 	}{
 		{"accepted", `{"code":" eur/mxn "}`, nil, 202, UpdateResponse{ID: "42"}},
 		{"malformed JSON", `{`, nil, 400, ErrorResponse{Error: "expected a JSON object with code"}},
-		{"invalid pair", `{"code":"EUR"}`, nil, 400, ErrorResponse{Error: "expected a currency pair such as EUR/MXN"}},
+		{"invalid pair", `{"code":"EUR"}`, nil, 400, ErrorResponse{Error: "unsupported currency pair"}},
+		{"unsupported currency", `{"code":"USD/RUB"}`, nil, 400, ErrorResponse{Error: "unsupported currency pair"}},
+		{"same currency", `{"code":"USD/USD"}`, nil, 400, ErrorResponse{Error: "unsupported currency pair"}},
 		{"service error", `{"code":"EUR/MXN"}`, errors.New("unavailable"), 500, ErrorResponse{Error: "could not update quotation"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -104,7 +106,9 @@ func TestGetLastQuote(t *testing.T) {
 		want              any
 	}{
 		{"ready", "", `{"code":"eur/mxn"}`, nil, 200, GetQuotationResponse{Price: "17.25", Date: "1970-01-01T00:00:00Z"}},
-		{"invalid pair", "?code=EUR", "", nil, 400, ErrorResponse{Error: "expected a currency pair such as EUR/MXN"}},
+		{"invalid pair", "?code=EUR", "", nil, 400, ErrorResponse{Error: "unsupported currency pair"}},
+		{"unsupported currency", "?code=GBP/EUR", "", nil, 400, ErrorResponse{Error: "unsupported currency pair"}},
+		{"same currency", "?code=MXN/MXN", "", nil, 400, ErrorResponse{Error: "unsupported currency pair"}},
 		{"not found", "?code=EUR/MXN", "", sql.ErrNoRows, 404, ErrorResponse{Error: "quotation not found"}},
 		{"service error", "?code=EUR/MXN", "", errors.New("unavailable"), 500, ErrorResponse{Error: "could not load quotation"}},
 	} {

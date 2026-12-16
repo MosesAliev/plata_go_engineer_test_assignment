@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -30,12 +29,15 @@ func testRatesClient(t *testing.T, handler http.HandlerFunc) *ExchangeRatesClien
 
 func TestLatest(t *testing.T) {
 	for _, tc := range []struct {
-		pair, symbols string
-		price         float64
+		pair  string
+		price float64
 	}{
-		{"EUR/MXN", "MXN", 20},
-		{"MXN/EUR", "MXN", 0.05},
-		{"USD/MXN", "MXN,USD", 16},
+		{"USD/EUR", 0.8},
+		{"USD/MXN", 16},
+		{"EUR/USD", 1.25},
+		{"EUR/MXN", 20},
+		{"MXN/USD", 0.0625},
+		{"MXN/EUR", 0.05},
 	} {
 		t.Run(tc.pair, func(t *testing.T) {
 			client := testRatesClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -48,10 +50,8 @@ func TestLatest(t *testing.T) {
 					t.Error("request did not include the configured API key")
 				}
 
-				symbols := strings.Split(q.Get("symbols"), ",")
-				slices.Sort(symbols)
-				if strings.Join(symbols, ",") != tc.symbols || q.Has("base") {
-					t.Errorf("expected symbols %s and default base, got %v and %q", tc.symbols, symbols, q.Get("base"))
+				if q.Get("symbols") != "USD,MXN" || q.Has("base") {
+					t.Errorf("expected USD,MXN and default base, got %q and %q", q.Get("symbols"), q.Get("base"))
 				}
 
 				io.WriteString(w, `{"success":true,"base":"EUR","timestamp":1700000000,"rates":{"USD":1.25,"MXN":20}}`)
@@ -77,6 +77,7 @@ func TestLatestErrors(t *testing.T) {
 	}{
 		{"invalid key", 200, `{"success":false,"error":{"code":101,"info":"invalid access_key=` + testAPIKey + `"}}`, "101"},
 		{"quota exceeded", 429, testAPIKey, "429"},
+		{"unexpected base", 200, `{"success":true,"base":"USD","timestamp":1700000000,"rates":{"MXN":20}}`, "unexpected base"},
 		{"missing currency", 200, `{"success":true,"base":"EUR","timestamp":1700000000,"rates":{"USD":1.25}}`, "USD/MXN"},
 		{"malformed JSON", 200, "not JSON", ""},
 	} {

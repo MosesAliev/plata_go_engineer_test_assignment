@@ -92,11 +92,16 @@ paths:
           $ref: '#/components/responses/InternalError'
 components:
   schemas:
+    CurrencyPair:
+      type: string
+      enum: [USD/EUR, USD/MXN, EUR/USD, EUR/MXN, MXN/USD, MXN/EUR]
+      description: Регистр и пробелы по краям не важны.
+      example: USD/MXN
     UpdateRequest:
       type: object
       required: [code]
       properties:
-        code: {type: string, description: 'Два трёхбуквенных кода через косую черту. Регистр не важен.', example: USD/MXN}
+        code: {$ref: '#/components/schemas/CurrencyPair'}
     GetUpdateByIDRequest:
       type: object
       required: [id]
@@ -106,7 +111,7 @@ components:
       type: object
       required: [code]
       properties:
-        code: {type: string, example: USD/MXN}
+        code: {$ref: '#/components/schemas/CurrencyPair'}
     UpdateResponse:
       type: object
       required: [id]
@@ -121,7 +126,7 @@ components:
       type: object
       required: [code]
       properties:
-        code: {type: string, example: USD/MXN}
+        code: {$ref: '#/components/schemas/CurrencyPair'}
     GetQuotationResponse:
       type: object
       required: [price, date]

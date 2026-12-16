@@ -6,9 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -16,8 +14,6 @@ import (
 	"plata_go_engineer_test_assignment/internal/domain"
 	"plata_go_engineer_test_assignment/internal/usecase"
 )
-
-var pairPattern = regexp.MustCompile(`^[A-Z]{3}/[A-Z]{3}$`)
 
 type Handlers struct {
 	update func(context.Context, string) (string, error)
@@ -36,9 +32,9 @@ func (h *Handlers) Update(c *gin.Context) {
 		return
 	}
 
-	code := strings.ToUpper(strings.TrimSpace(req.Code))
-	if !pairPattern.MatchString(code) {
-		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "expected a currency pair such as EUR/MXN"})
+	code, ok := domain.ParseCurrencyPair(req.Code)
+	if !ok {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "unsupported currency pair"})
 		return
 	}
 
@@ -69,9 +65,9 @@ func (h *Handlers) GetLastQuote(c *gin.Context) {
 		return
 	}
 
-	code := strings.ToUpper(strings.TrimSpace(req.Code))
-	if !pairPattern.MatchString(code) {
-		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "expected a currency pair such as EUR/MXN"})
+	code, ok := domain.ParseCurrencyPair(req.Code)
+	if !ok {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "unsupported currency pair"})
 		return
 	}
 
